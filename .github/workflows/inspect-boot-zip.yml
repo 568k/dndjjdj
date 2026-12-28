@@ -1,0 +1,36 @@
+name: Inspect boot.zip upload
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: write
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Locate and inspect boot.zip
+        shell: bash
+        run: |
+          echo "Repository files:"
+          find . -type f -not -path './.git/*' -printf '%p (%s bytes)\n' | sort
+          echo "Searching for boot.zip:"
+          find . -type f -iname 'boot.zip' -print
+          mkdir -p report
+          while IFS= read -r -d '' f; do
+            echo "=== $f ===" | tee -a report/inspection.txt
+            stat -c 'size=%s bytes' "$f" | tee -a report/inspection.txt
+            unzip -l "$f" | tee -a report/inspection.txt || true
+            echo "boot-related entries:" | tee -a report/inspection.txt
+            unzip -Z1 "$f" 2>/dev/null | grep -Ei '(^|/)(boot|init_boot|vendor_boot|vbmeta|dtbo)(\.img)?$|boot\.img' | tee -a report/inspection.txt || true
+          done < <(find . -type f -iname 'boot.zip' -print0)
+          if [ ! -f report/inspection.txt ]; then
+            echo "No boot.zip found in checked-out repository." > report/inspection.txt
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: boot-zip-inspection
+          path: report/inspection.txt
+          if-no-files-found: error
