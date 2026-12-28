@@ -29,8 +29,16 @@ jobs:
           if [ ! -f report/inspection.txt ]; then
             echo "No boot.zip found in checked-out repository." > report/inspection.txt
           fi
+      - name: Extract boot image
+        run: |
+          unzip -p boot.zip boot.img > report/boot.img
+          file report/boot.img
+          sha256sum report/boot.img | tee report/boot.sha256
       - uses: actions/upload-artifact@v4
         with:
-          name: boot-zip-inspection
-          path: report/inspection.txt
+          name: boot-image-and-inspection
+          path: |
+            report/inspection.txt
+            report/boot.img
+            report/boot.sha256
           if-no-files-found: error
